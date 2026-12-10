@@ -1,6 +1,7 @@
 package com.aliven.cyclocomp.ui
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -21,6 +22,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -73,23 +75,29 @@ fun DetailScreen(file: File, onBack: () -> Unit, onDeleted: () -> Unit) {
         }
     }
 
-    Column(
-        Modifier.fillMaxSize().padding(16.dp).verticalScroll(rememberScrollState()),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
+    Column(Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        // Pinned above the scrolling area so the map can never slide over it.
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
             TextButton(onClick = onBack) { Text("Back") }
             Text(RideNames.display(file.name), fontSize = 20.sp, fontWeight = FontWeight.Bold)
         }
-
         val l = loaded
         val s = l?.summary
+        // The osmdroid view is not clipped by Compose scrolling and paints over the stats, so the
+        // map stays outside the scrolling area, in its own clipped box.
+        if (l != null && s != null && l.route.size >= 2) {
+            Box(Modifier.fillMaxWidth().height(240.dp).clipToBounds()) {
+                RouteMap(l.route, Modifier.fillMaxSize())
+            }
+        }
+        Column(
+            Modifier.fillMaxWidth().weight(1f).clipToBounds().verticalScroll(rememberScrollState()),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+
         if (l == null || s == null) {
             Text("Loading… (or this file could not be read)")
         } else {
-            if (l.route.size >= 2) {
-                RouteMap(l.route, Modifier.fillMaxWidth().height(240.dp))
-            }
             Stat("Distance", "${Format.km(s.distanceM)} km")
             Stat("Moving time", Format.duration(s.movingMs))
             Stat("Elapsed time", Format.duration(s.elapsedMs))
@@ -134,6 +142,7 @@ fun DetailScreen(file: File, onBack: () -> Unit, onDeleted: () -> Unit) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Button(onClick = { share(context, file) }, modifier = Modifier.weight(1f)) { Text("Share GPX") }
             OutlinedButton(onClick = { confirmDelete = true }, modifier = Modifier.weight(1f)) { Text("Delete") }
+        }
         }
     }
 
