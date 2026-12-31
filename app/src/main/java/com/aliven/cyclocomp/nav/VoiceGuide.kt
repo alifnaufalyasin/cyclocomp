@@ -38,10 +38,16 @@ class VoiceGuide(context: Context) : TextToSpeech.OnInitListener {
     private var waiting: String? = null // newest cue said before the speech engine was ready
     private var job: Job? = null
 
-    fun start() {
-        if (!NavSettings.voiceCues(app) || tts != null) return
+    /** [training] turns speech on for training cues even when navigation cues are switched off. */
+    fun start(training: Boolean = false) {
+        val navigation = NavSettings.voiceCues(app)
+        if ((!navigation && !training) || tts != null) return
         tts = TextToSpeech(app, this)
-        job = scope.launch { NavSession.state.collect { onState(it) } }
+        if (navigation) job = scope.launch { NavSession.state.collect { onState(it) } }
+    }
+
+    fun say(text: String) {
+        if (ready) speak(text)
     }
 
     fun stop() {

@@ -11,7 +11,8 @@ enum class DataField(val label: String, val unit: String) {
     ELAPSED_TIME("Elapsed time", ""),
     AVG_SPEED("Avg speed", "km/h"),
     MAX_SPEED("Max speed", "km/h"),
-    ASCENT("Ascent", "m");
+    ASCENT("Ascent", "m"),
+    HEART_RATE("Heart rate", "bpm");
 
     fun value(s: RideSnapshot): String = when (this) {
         SPEED -> Format.kmh(s.speedMps)
@@ -21,6 +22,7 @@ enum class DataField(val label: String, val unit: String) {
         AVG_SPEED -> Format.kmh(s.avgSpeedMps)
         MAX_SPEED -> Format.kmh(s.maxSpeedMps)
         ASCENT -> Format.meters(s.ascentM)
+        HEART_RATE -> s.hr?.toString() ?: "—"
     }
 }
 
