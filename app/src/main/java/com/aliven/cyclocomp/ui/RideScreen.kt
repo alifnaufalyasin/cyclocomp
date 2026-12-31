@@ -366,7 +366,6 @@ fun RideScreen(
 private fun TrainingCard(p: TrainingProgress) {
     val (headline, color) = when (p.coach.advice) {
         Advice.SPEED_UP -> "Speed up" to Color(0xFFFFA000)
-        Advice.EASE_OFF -> "Ease off" to Color(0xFFFF5252)
         Advice.ON_TARGET -> "On target" to Color(0xFF66BB6A)
         Advice.NO_DATA -> "Measuring…" to Color.Gray
     }
@@ -376,7 +375,7 @@ private fun TrainingCard(p: TrainingProgress) {
             val now = p.coach.speedKmh?.let { String.format(java.util.Locale.US, "%.1f", it) } ?: "—"
             Text("Speed $now km/h (above $min)", fontSize = 16.sp)
         }
-        p.target.maxHr?.let { Text("Heart rate ${p.hr ?: "—"} bpm (below $it)", fontSize = 16.sp) }
+        p.target.maxHr?.let { Text("Heart rate: keep below $it bpm (check your watch)", fontSize = 16.sp) }
         p.coach.remainingKm?.let {
             Text("${String.format(java.util.Locale.US, "%.1f", it)} km to go", fontSize = 16.sp)
         }

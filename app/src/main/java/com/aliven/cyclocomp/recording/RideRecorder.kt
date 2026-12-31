@@ -33,8 +33,6 @@ data class RideSnapshot(
     val pointCount: Int = 0,
     /** When the last GPS fix arrived (wall clock); the ride start counts until the first fix. 0 when not riding. */
     val lastFixMs: Long = 0,
-    /** From the Bluetooth sensor, if one is connected. */
-    val hr: Int? = null,
 )
 
 /** Process-wide ride state shared by [RideService] and the UI. All calls happen on the main thread. */
@@ -99,7 +97,6 @@ object RideRecorder {
             ele = if (loc.hasAltitude()) loc.altitude else null,
             accuracyM = if (loc.hasAccuracy()) loc.accuracy else null,
             speedMps = if (loc.hasSpeed()) loc.speed else null,
-            hr = HeartRate.current(),
         )
         if (!stats.add(p)) return
         journal.appendText(TrackJournal.encode(p) + "\n")
@@ -145,7 +142,6 @@ object RideRecorder {
             lon = live.lastOrNull()?.get(1),
             pointCount = live.size,
             lastFixMs = if (status == RideStatus.IDLE) 0L else lastFix,
-            hr = if (status == RideStatus.IDLE) null else HeartRate.current(),
         )
     }
 }

@@ -44,7 +44,7 @@ object TrainingPlanner {
     }
 }
 
-enum class Advice { NO_DATA, ON_TARGET, SPEED_UP, EASE_OFF }
+enum class Advice { NO_DATA, ON_TARGET, SPEED_UP }
 
 data class CoachState(
     val advice: Advice = Advice.NO_DATA,
@@ -56,8 +56,8 @@ data class CoachState(
 )
 
 /**
- * Compares the ride with its target. Call [update] about once a second while recording. Heart rate over
- * the limit always wins over speed: the rider is never told to speed up while the heart rate is too high.
+ * Compares the ride with its target. Call [update] about once a second while recording. Heart rate is
+ * not read by the app: [TrainingTarget.maxHr] is only shown, and the rider watches it on their watch.
  */
 class TrainingCoach(private val target: TrainingTarget) {
     private val samples = ArrayDeque<Pair<Long, Double>>() // moving time, distance
@@ -66,19 +66,17 @@ class TrainingCoach(private val target: TrainingTarget) {
     private var lastCueMs: Long? = null
     private var doneSaid = false
 
-    fun update(nowMs: Long, movingMs: Long, distanceM: Double, hr: Int?): CoachState {
+    fun update(nowMs: Long, movingMs: Long, distanceM: Double): CoachState {
         samples.addLast(movingMs to distanceM)
         while (samples.size > 1 && movingMs - samples[1].first >= WINDOW_MS) samples.removeFirst()
         val (t0, d0) = samples.first()
         val speed = if (movingMs - t0 >= MIN_WINDOW_MS) (distanceM - d0) / ((movingMs - t0) / 1000.0) * 3.6 else null
 
-        val maxHr = target.maxHr
         val minSpeed = target.minSpeedKmh
         val advice = when {
-            maxHr != null && hr != null && hr > maxHr -> Advice.EASE_OFF
-            minSpeed != null && speed != null && speed < minSpeed -> Advice.SPEED_UP
-            (minSpeed != null && speed != null) || (maxHr != null && hr != null) -> Advice.ON_TARGET
-            else -> Advice.NO_DATA
+            minSpeed == null || speed == null -> Advice.NO_DATA
+            speed < minSpeed -> Advice.SPEED_UP
+            else -> Advice.ON_TARGET
         }
         val remaining = target.distanceKm?.let { (it - distanceM / 1000.0).coerceAtLeast(0.0) }
 
@@ -90,11 +88,11 @@ class TrainingCoach(private val target: TrainingTarget) {
         if (remaining == 0.0 && !doneSaid) {
             doneSaid = true
             cue = "Training distance reached"
-        } else if ((advice == Advice.SPEED_UP || advice == Advice.EASE_OFF) &&
+        } else if (advice == Advice.SPEED_UP &&
             nowMs - wrongSinceMs >= HOLD_MS && lastCueMs.let { it == null || nowMs - it >= REPEAT_MS }
         ) {
             lastCueMs = nowMs
-            cue = if (advice == Advice.EASE_OFF) "Heart rate $hr. Ease off" else "Speed up"
+            cue = "Speed up"
         }
         return CoachState(advice, speed, remaining, cue)
     }
@@ -104,16 +102,5 @@ class TrainingCoach(private val target: TrainingTarget) {
         const val MIN_WINDOW_MS = 15_000L
         const val HOLD_MS = 15_000L
         const val REPEAT_MS = 60_000L
-    }
-}
-
-/** The standard Bluetooth Heart Rate Measurement value: a flags byte, then an 8 or 16 bit rate. */
-object HeartRateMeasurement {
-    fun parse(data: ByteArray): Int? {
-        if (data.size < 2) return null
-        val wide = data[0].toInt() and 1 == 1
-        if (wide && data.size < 3) return null
-        val bpm = (data[1].toInt() and 0xFF) + if (wide) (data[2].toInt() and 0xFF) shl 8 else 0
-        return bpm.takeIf { it in 30..240 }
     }
 }

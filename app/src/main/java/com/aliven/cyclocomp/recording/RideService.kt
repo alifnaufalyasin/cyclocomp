@@ -53,7 +53,6 @@ class RideService : Service() {
             .build()
         client.requestLocationUpdates(request, callback, mainLooper)
         acquireWakeLock()
-        HeartRate.connect(this)
         val training = TrainingSession.progress.value != null
         if (voice == null) voice = VoiceGuide(this).also { it.start(training) }
         if (training && ticker == null) {
@@ -74,7 +73,6 @@ class RideService : Service() {
     override fun onDestroy() {
         ticker?.cancel()
         ticker = null
-        HeartRate.disconnect()
         voice?.stop()
         voice = null
         client.removeLocationUpdates(callback)

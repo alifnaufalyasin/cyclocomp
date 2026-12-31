@@ -7,7 +7,7 @@ import com.aliven.cyclocomp.core.TrainingType
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 
-data class TrainingProgress(val target: TrainingTarget, val coach: CoachState, val hr: Int?)
+data class TrainingProgress(val target: TrainingTarget, val coach: CoachState)
 
 /** The training target of the current ride. Ticked by [RideService], so it works with the screen off. */
 object TrainingSession {
@@ -19,7 +19,7 @@ object TrainingSession {
     fun set(target: TrainingTarget) {
         if (target.type == TrainingType.FREE) return clear()
         coach = TrainingCoach(target)
-        _progress.value = TrainingProgress(target, CoachState(remainingKm = target.distanceKm), null)
+        _progress.value = TrainingProgress(target, CoachState(remainingKm = target.distanceKm))
     }
 
     fun clear() {
@@ -32,9 +32,8 @@ object TrainingSession {
         val c = coach ?: return null
         val p = _progress.value ?: return null
         if (snap.status != RideStatus.RECORDING) return null
-        val hr = HeartRate.current()
-        val state = c.update(System.currentTimeMillis(), snap.movingMs, snap.distanceM, hr)
-        _progress.value = TrainingProgress(p.target, state, hr)
+        val state = c.update(System.currentTimeMillis(), snap.movingMs, snap.distanceM)
+        _progress.value = TrainingProgress(p.target, state)
         return state.cue
     }
 }
