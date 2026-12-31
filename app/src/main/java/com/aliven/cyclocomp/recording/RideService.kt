@@ -22,6 +22,11 @@ import com.google.android.gms.location.LocationRequest
 import com.google.android.gms.location.LocationResult
 import com.google.android.gms.location.LocationServices
 import com.google.android.gms.location.Priority
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 
 /** Keeps GPS running with the screen off. Ride state itself lives in [RideRecorder]. */
 class RideService : Service() {
@@ -48,14 +53,26 @@ class RideService : Service() {
             .build()
         client.requestLocationUpdates(request, callback, mainLooper)
         acquireWakeLock()
-        if (voice == null) voice = VoiceGuide(this).also { it.start() }
+        val training = TrainingSession.progress.value != null
+        if (voice == null) voice = VoiceGuide(this).also { it.start(training) }
+        if (training && ticker == null) {
+            ticker = CoroutineScope(Dispatchers.Main).launch {
+                while (true) {
+                    TrainingSession.tick(RideRecorder.snapshot.value)?.let { voice?.say(it) }
+                    delay(1000)
+                }
+            }
+        }
         return START_NOT_STICKY
     }
 
     // Speaks navigation directions for as long as the ride is recorded, also with the screen off.
     private var voice: VoiceGuide? = null
+    private var ticker: Job? = null
 
     override fun onDestroy() {
+        ticker?.cancel()
+        ticker = null
         voice?.stop()
         voice = null
         client.removeLocationUpdates(callback)

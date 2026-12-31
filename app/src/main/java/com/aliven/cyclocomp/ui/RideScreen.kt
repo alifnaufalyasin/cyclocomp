@@ -52,6 +52,9 @@ import com.aliven.cyclocomp.core.LatLon
 import com.aliven.cyclocomp.core.TurnText
 import com.aliven.cyclocomp.nav.NavSession
 import com.aliven.cyclocomp.nav.NavState
+import com.aliven.cyclocomp.core.Advice
+import com.aliven.cyclocomp.recording.TrainingProgress
+import com.aliven.cyclocomp.recording.TrainingSession
 import com.aliven.cyclocomp.map.LiveMap
 import com.aliven.cyclocomp.map.MapSettings
 import com.aliven.cyclocomp.map.MapSupport
@@ -75,6 +78,8 @@ fun RideScreen(
     val snap by RideRecorder.snapshot.collectAsState()
     var message by remember { mutableStateOf<String?>(null) }
     var dim by remember { mutableStateOf(false) }
+    var chooseTraining by remember { mutableStateOf(false) }
+    val training by TrainingSession.progress.collectAsState()
     val active = snap.status != RideStatus.IDLE
 
     // Keep the display on only while a ride is in progress.
@@ -156,8 +161,20 @@ fun RideScreen(
 
     val onStop = {
         val saved = RideRecorder.stop()
+        TrainingSession.clear()
         RideService.stop(context)
         message = if (saved != null) "Saved ${saved.name}" else "No GPS points recorded"
+    }
+
+    if (chooseTraining) {
+        TrainingDialog(
+            onStart = {
+                chooseTraining = false
+                TrainingSession.set(it)
+                onStart()
+            },
+            onDismiss = { chooseTraining = false },
+        )
     }
 
     if (askAlways) {
@@ -257,6 +274,8 @@ fun RideScreen(
             }
         }
 
+        if (active) training?.let { TrainingCard(it) }
+
         // The map is one more swipeable page after the data pages (can be switched off in Edit pages).
         val showMap = MapSettings.showMapPage(context)
         val pageCount = pages.size + if (showMap) 1 else 0
@@ -322,7 +341,7 @@ fun RideScreen(
 
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             when (snap.status) {
-                RideStatus.IDLE -> Button(onClick = { onStart() }, modifier = Modifier.weight(1f)) {
+                RideStatus.IDLE -> Button(onClick = { chooseTraining = true }, modifier = Modifier.weight(1f)) {
                     Text("Start")
                 }
                 RideStatus.RECORDING -> {
@@ -340,6 +359,26 @@ fun RideScreen(
             }
         }
         message?.let { Text(it) }
+    }
+}
+
+@Composable
+private fun TrainingCard(p: TrainingProgress) {
+    val (headline, color) = when (p.coach.advice) {
+        Advice.SPEED_UP -> "Speed up" to Color(0xFFFFA000)
+        Advice.ON_TARGET -> "On target" to Color(0xFF66BB6A)
+        Advice.NO_DATA -> "Measuring…" to Color.Gray
+    }
+    Column(Modifier.fillMaxWidth()) {
+        Text("${p.target.type.label} · $headline", color = color, fontSize = 24.sp, fontWeight = FontWeight.Bold)
+        p.target.minSpeedKmh?.let { min ->
+            val now = p.coach.speedKmh?.let { String.format(java.util.Locale.US, "%.1f", it) } ?: "—"
+            Text("Speed $now km/h (above $min)", fontSize = 16.sp)
+        }
+        p.target.maxHr?.let { Text("Heart rate: keep below $it bpm (check your watch)", fontSize = 16.sp) }
+        p.coach.remainingKm?.let {
+            Text("${String.format(java.util.Locale.US, "%.1f", it)} km to go", fontSize = 16.sp)
+        }
     }
 }
 
