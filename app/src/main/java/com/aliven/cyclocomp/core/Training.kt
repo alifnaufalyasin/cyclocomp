@@ -19,7 +19,14 @@ data class TrainingTarget(
     val distanceKm: Double? = null,
     val minSpeedKmh: Double? = null,
     val maxHr: Int? = null,
-)
+) {
+    /** Faster than this is more effort than the session asks for. */
+    val maxSpeedKmh: Double? get() = minSpeedKmh?.times(SPEED_BAND)
+
+    companion object {
+        const val SPEED_BAND = 1.15
+    }
+}
 
 object TrainingPlanner {
     const val DEFAULT_SPEED_KMH = 18.0
@@ -44,7 +51,7 @@ object TrainingPlanner {
     }
 }
 
-enum class Advice { NO_DATA, ON_TARGET, SPEED_UP }
+enum class Advice { NO_DATA, ON_TARGET, SPEED_UP, SLOW_DOWN }
 
 data class CoachState(
     val advice: Advice = Advice.NO_DATA,
@@ -73,9 +80,11 @@ class TrainingCoach(private val target: TrainingTarget) {
         val speed = if (movingMs - t0 >= MIN_WINDOW_MS) (distanceM - d0) / ((movingMs - t0) / 1000.0) * 3.6 else null
 
         val minSpeed = target.minSpeedKmh
+        val maxSpeed = target.maxSpeedKmh
         val advice = when {
-            minSpeed == null || speed == null -> Advice.NO_DATA
+            minSpeed == null || maxSpeed == null || speed == null -> Advice.NO_DATA
             speed < minSpeed -> Advice.SPEED_UP
+            speed > maxSpeed -> Advice.SLOW_DOWN
             else -> Advice.ON_TARGET
         }
         val remaining = target.distanceKm?.let { (it - distanceM / 1000.0).coerceAtLeast(0.0) }
@@ -88,11 +97,11 @@ class TrainingCoach(private val target: TrainingTarget) {
         if (remaining == 0.0 && !doneSaid) {
             doneSaid = true
             cue = "Training distance reached"
-        } else if (advice == Advice.SPEED_UP &&
+        } else if ((advice == Advice.SPEED_UP || advice == Advice.SLOW_DOWN) &&
             nowMs - wrongSinceMs >= HOLD_MS && lastCueMs.let { it == null || nowMs - it >= REPEAT_MS }
         ) {
             lastCueMs = nowMs
-            cue = "Speed up"
+            cue = if (advice == Advice.SPEED_UP) "Speed up" else "Slow down"
         }
         return CoachState(advice, speed, remaining, cue)
     }
