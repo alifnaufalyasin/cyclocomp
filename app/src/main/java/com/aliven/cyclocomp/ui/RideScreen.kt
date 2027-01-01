@@ -52,7 +52,7 @@ import com.aliven.cyclocomp.core.LatLon
 import com.aliven.cyclocomp.core.TurnText
 import com.aliven.cyclocomp.nav.NavSession
 import com.aliven.cyclocomp.nav.NavState
-import com.aliven.cyclocomp.core.Advice
+import com.aliven.cyclocomp.core.TrainingTarget
 import com.aliven.cyclocomp.recording.TrainingProgress
 import com.aliven.cyclocomp.recording.TrainingSession
 import com.aliven.cyclocomp.map.LiveMap
@@ -232,7 +232,13 @@ fun RideScreen(
             modifier = Modifier.fillMaxSize().background(Color.Black).clickable { dim = false },
             contentAlignment = Alignment.Center,
         ) {
-            Text(Format.kmh(snap.speedMps), color = Color.DarkGray, fontSize = 72.sp)
+            Row {
+                Text(
+                    Format.kmh(snap.speedMps), modifier = Modifier.alignByBaseline(),
+                    color = Color.DarkGray, fontSize = 72.sp,
+                )
+                SpeedTarget(training?.target, snap.speedMps, Modifier.alignByBaseline())
+            }
         }
         return
     }
@@ -327,7 +333,7 @@ fun RideScreen(
                     }
                 }
             } else {
-                DataPage(pages[index], snap)
+                DataPage(pages[index], snap, training?.target?.takeIf { active })
             }
         }
         if (pageCount > 1) {
@@ -362,33 +368,35 @@ fun RideScreen(
     }
 }
 
+/** One small line for what the speed number cannot show. */
 @Composable
 private fun TrainingCard(p: TrainingProgress) {
-    val speed = p.coach.speedKmh
-    val min = p.target.minSpeedKmh
-    val max = p.target.maxSpeedKmh
-    fun kmh(v: Double) = String.format(java.util.Locale.US, "%.1f", v)
-    val (headline, color) = when (p.coach.advice) {
-        Advice.SPEED_UP -> "▲ Speed up ${kmh((min ?: 0.0) - (speed ?: 0.0))} km/h" to Color(0xFFFFA000)
-        Advice.SLOW_DOWN -> "▼ Slow down ${kmh((speed ?: 0.0) - (max ?: 0.0))} km/h" to Color(0xFF42A5F5)
-        Advice.ON_TARGET -> "✓ Hold this speed" to Color(0xFF66BB6A)
-        Advice.NO_DATA -> (if (min == null) "Ride on" else "Measuring, keep riding…") to Color.Gray
+    val parts = listOfNotNull(
+        p.target.type.label,
+        p.target.maxHr?.let { "HR below $it" },
+        p.coach.remainingKm?.let { "${String.format(java.util.Locale.US, "%.1f", it)} km to go" },
+    )
+    Text(parts.joinToString(" · "), fontSize = 14.sp)
+}
+
+/** The target speed, small beside the current one: orange when slower, blue when too fast, green when right. */
+@Composable
+private fun SpeedTarget(target: TrainingTarget?, speedMps: Double, modifier: Modifier = Modifier) {
+    val min = target?.minSpeedKmh ?: return
+    val speed = speedMps * 3.6
+    val color = when {
+        speed < min -> Color(0xFFFFA000)
+        speed > min * TrainingTarget.SPEED_BAND -> Color(0xFF42A5F5)
+        else -> Color(0xFF66BB6A)
     }
-    Column(Modifier.fillMaxWidth()) {
-        Text(p.target.type.label, fontSize = 16.sp)
-        Text(headline, color = color, fontSize = 28.sp, fontWeight = FontWeight.Bold)
-        if (min != null && max != null) {
-            Text("Speed ${speed?.let { kmh(it) } ?: "—"} km/h · target ${kmh(min)}–${kmh(max)}", fontSize = 16.sp)
-        }
-        p.target.maxHr?.let { Text("Heart rate: keep below $it bpm (check your watch)", fontSize = 16.sp) }
-        p.coach.remainingKm?.let {
-            Text("${String.format(java.util.Locale.US, "%.1f", it)} km to go", fontSize = 16.sp)
-        }
-    }
+    Text(
+        "/${String.format(java.util.Locale.US, "%.1f", min)}",
+        modifier = modifier, color = color, fontSize = 24.sp, fontWeight = FontWeight.Bold,
+    )
 }
 
 @Composable
-private fun DataPage(fields: List<DataField>, snap: RideSnapshot) {
+private fun DataPage(fields: List<DataField>, snap: RideSnapshot, target: TrainingTarget?) {
     val valueSize = when (fields.size) {
         1 -> 120.sp
         2 -> 88.sp
@@ -402,7 +410,13 @@ private fun DataPage(fields: List<DataField>, snap: RideSnapshot) {
     ) {
         fields.forEach { field ->
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                Text(field.value(snap), fontSize = valueSize, fontWeight = FontWeight.Bold)
+                Row {
+                    Text(
+                        field.value(snap), modifier = Modifier.alignByBaseline(),
+                        fontSize = valueSize, fontWeight = FontWeight.Bold,
+                    )
+                    if (field == DataField.SPEED) SpeedTarget(target, snap.speedMps, Modifier.alignByBaseline())
+                }
                 Text(if (field.unit.isEmpty()) field.label else "${field.label} (${field.unit})", fontSize = 16.sp)
             }
         }
