@@ -73,7 +73,7 @@ fun TrainingDialog(onStart: (TrainingTarget) -> Unit, onDismiss: () -> Unit) {
                 }
                 if (type != TrainingType.FREE) {
                     NumberField("Distance (km, optional)", distance) { distance = it }
-                    NumberField("Keep speed above (km/h)", speed) { speed = it }
+                    NumberField("Target speed, at least (km/h)", speed) { speed = it }
                     NumberField("Heart rate limit, check on watch (bpm)", maxHr) { maxHr = it }
                     Text(
                         usual?.let { "Suggested from your usual ${String.format(Locale.US, "%.1f", it)} km/h." }

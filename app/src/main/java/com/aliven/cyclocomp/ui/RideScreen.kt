@@ -364,16 +364,21 @@ fun RideScreen(
 
 @Composable
 private fun TrainingCard(p: TrainingProgress) {
+    val speed = p.coach.speedKmh
+    val min = p.target.minSpeedKmh
+    val max = p.target.maxSpeedKmh
+    fun kmh(v: Double) = String.format(java.util.Locale.US, "%.1f", v)
     val (headline, color) = when (p.coach.advice) {
-        Advice.SPEED_UP -> "Speed up" to Color(0xFFFFA000)
-        Advice.ON_TARGET -> "On target" to Color(0xFF66BB6A)
-        Advice.NO_DATA -> "Measuring…" to Color.Gray
+        Advice.SPEED_UP -> "▲ Speed up ${kmh((min ?: 0.0) - (speed ?: 0.0))} km/h" to Color(0xFFFFA000)
+        Advice.SLOW_DOWN -> "▼ Slow down ${kmh((speed ?: 0.0) - (max ?: 0.0))} km/h" to Color(0xFF42A5F5)
+        Advice.ON_TARGET -> "✓ Hold this speed" to Color(0xFF66BB6A)
+        Advice.NO_DATA -> (if (min == null) "Ride on" else "Measuring, keep riding…") to Color.Gray
     }
     Column(Modifier.fillMaxWidth()) {
-        Text("${p.target.type.label} · $headline", color = color, fontSize = 24.sp, fontWeight = FontWeight.Bold)
-        p.target.minSpeedKmh?.let { min ->
-            val now = p.coach.speedKmh?.let { String.format(java.util.Locale.US, "%.1f", it) } ?: "—"
-            Text("Speed $now km/h (above $min)", fontSize = 16.sp)
+        Text(p.target.type.label, fontSize = 16.sp)
+        Text(headline, color = color, fontSize = 28.sp, fontWeight = FontWeight.Bold)
+        if (min != null && max != null) {
+            Text("Speed ${speed?.let { kmh(it) } ?: "—"} km/h · target ${kmh(min)}–${kmh(max)}", fontSize = 16.sp)
         }
         p.target.maxHr?.let { Text("Heart rate: keep below $it bpm (check your watch)", fontSize = 16.sp) }
         p.coach.remainingKm?.let {

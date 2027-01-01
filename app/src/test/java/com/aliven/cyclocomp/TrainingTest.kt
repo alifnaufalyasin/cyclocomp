@@ -36,8 +36,12 @@ class TrainingTest {
 
     @Test fun fastEnoughIsOnTargetAndQuiet() {
         val coach = TrainingCoach(target)
-        assertEquals(emptyList<Pair<Int, String>>(), run(coach, 25.0, 60))
-        assertEquals(Advice.ON_TARGET, coach.update(61_000, 61_000, 61 * 25.0 / 3.6).advice)
+        assertEquals(emptyList<Pair<Int, String>>(), run(coach, 21.0, 60))
+        assertEquals(Advice.ON_TARGET, coach.update(61_000, 61_000, 61 * 21.0 / 3.6).advice)
+    }
+
+    @Test fun fastRiderIsToldToSlowDown() {
+        assertEquals(listOf(30 to "Slow down"), run(TrainingCoach(target), 25.0, 60))
     }
 
     @Test fun distanceIsAnnouncedOnce() {
